@@ -1,12 +1,15 @@
-﻿import SwiftUI
+import SwiftUI
 import WebKit
 import UIKit
+import QuickLook
 
 // MARK: - List
 
 struct DownloadListView: View {
     @EnvironmentObject private var engine: DownloadEngine
     @State private var showAdd = false
+    @State private var previewTarget: PreviewTarget?
+    @State private var filesFailed = false
 
     var body: some View {
         NavigationView {
@@ -34,9 +37,23 @@ struct DownloadListView: View {
                                     }.tint(.green)
                                 }
                             }
+                            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                                if item.status == .completed {
+                                    Button {
+                                        previewTarget = PreviewTarget(url: engine.localFileURL(for: item))
+                                    } label: {
+                                        Label("Open", systemImage: "play.rectangle")
+                                    }
+                                    .tint(.blue)
+                                }
+                            }
                         }
                     }
                     .listStyle(.insetGrouped)
+                    .sheet(item: $previewTarget) { target in
+                        QuickLookPreview(url: target.url)
+                            .ignoresSafeArea()
+                    }
                 }
             }
             .navigationTitle("ADM")
@@ -48,7 +65,10 @@ struct DownloadListView: View {
                         } label: { Image(systemName: "ellipsis.circle") }
                     }
                 }
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
+                    Button { openFiles() } label: {
+                        Image(systemName: "folder")
+                    }
                     Button { showAdd = true } label: {
                         Image(systemName: "plus.circle.fill")
                     }
@@ -57,8 +77,21 @@ struct DownloadListView: View {
             .sheet(isPresented: $showAdd) {
                 AddDownloadView().environmentObject(engine)
             }
+            .alert("Couldn't open Files", isPresented: $filesFailed) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Open Files → Browse → On My iPhone → ADM → Downloads.")
+            }
         }
         .navigationViewStyle(.stack)
+    }
+
+    private func openFiles() {
+        FilesApp.openDownloads { success in
+            if !success {
+                DispatchQueue.main.async { filesFailed = true }
+            }
+        }
     }
 }
 
@@ -113,7 +146,7 @@ struct DownloadRow: View {
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                     Text(Fmt.bytes(item.totalBytes))
-                    Text("Â·").foregroundStyle(.secondary)
+                    Text("·").foregroundStyle(.secondary)
                     Text(item.finishedAt.map { shortDate($0) } ?? "")
                 }
                 .font(.caption)
@@ -124,9 +157,9 @@ struct DownloadRow: View {
                 HStack(spacing: 6) {
                     Text(item.status.label)
                     if item.status == .running {
-                        Text("Â·")
+                        Text("·")
                         Text(Fmt.speed(item.speed))
-                        Text("Â·")
+                        Text("·")
                         Text(Fmt.etaText(item.eta) + " left")
                     }
                     Spacer()
@@ -180,6 +213,8 @@ struct DownloadDetailView: View {
     let itemID: UUID
     @EnvironmentObject private var engine: DownloadEngine
     @State private var showShare = false
+    @State private var showPreview = false
+    @State private var filesFailed = false
 
     private var item: DownloadItem? {
         engine.items.first { $0.id == itemID }
@@ -251,9 +286,19 @@ struct DownloadDetailView: View {
                     if item.status == .completed {
                         Section {
                             Button {
+                                showPreview = true
+                            } label: {
+                                Label("Open / Preview", systemImage: "play.rectangle")
+                            }
+                            Button {
                                 showShare = true
                             } label: {
-                                Label("Share / Save to Files", systemImage: "square.and.arrow.up")
+                                Label("Share / Open In Another App", systemImage: "square.and.arrow.up")
+                            }
+                            Button {
+                                openFiles()
+                            } label: {
+                                Label("Show in Files", systemImage: "folder")
                             }
                         }
                     }
@@ -263,6 +308,15 @@ struct DownloadDetailView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .sheet(isPresented: $showShare) {
                     ShareSheet(items: [engine.localFileURL(for: item)])
+                }
+                .sheet(isPresented: $showPreview) {
+                    QuickLookPreview(url: engine.localFileURL(for: item))
+                        .ignoresSafeArea()
+                }
+                .alert("Couldn't open Files", isPresented: $filesFailed) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text("Open Files → Browse → On My iPhone → ADM → Downloads.")
                 }
             } else {
                 Text("Removed").foregroundStyle(.secondary)
@@ -282,9 +336,14 @@ struct DownloadDetailView: View {
                 Label("Resume", systemImage: "play.fill")
             }.buttonStyle(.borderedProminent)
         case .completed:
-            Button { engine.remove(id: item.id, deleteFile: true) } label: {
-                Label("Delete", systemImage: "trash")
-            }.buttonStyle(.bordered).tint(.red)
+            HStack(spacing: 8) {
+                Button { showPreview = true } label: {
+                    Label("Open", systemImage: "play.rectangle")
+                }.buttonStyle(.borderedProminent)
+                Button { engine.remove(id: item.id, deleteFile: true) } label: {
+                    Label("Delete", systemImage: "trash")
+                }.buttonStyle(.bordered).tint(.red)
+            }
         default:
             ProgressView()
         }
@@ -297,6 +356,14 @@ struct DownloadDetailView: View {
             Text(v).multilineTextAlignment(.trailing)
         }
         .font(.footnote)
+    }
+
+    private func openFiles() {
+        FilesApp.openDownloads { success in
+            if !success {
+                DispatchQueue.main.async { filesFailed = true }
+            }
+        }
     }
 }
 
@@ -402,6 +469,7 @@ struct AddDownloadView: View {
 
 struct SettingsView: View {
     @EnvironmentObject private var engine: DownloadEngine
+    @State private var filesFailed = false
 
     var body: some View {
         NavigationView {
@@ -451,6 +519,15 @@ struct SettingsView: View {
                         Label("Copy folder path", systemImage: "doc.on.doc")
                     }
                     Button {
+                        FilesApp.openDownloads { success in
+                            if !success {
+                                DispatchQueue.main.async { filesFailed = true }
+                            }
+                        }
+                    } label: {
+                        Label("Open in Files app", systemImage: "folder")
+                    }
+                    Button {
                         engine.clearCompleted()
                     } label: {
                         Label("Clear completed", systemImage: "trash")
@@ -459,20 +536,26 @@ struct SettingsView: View {
                 } header: {
                     Text("Storage")
                 } footer: {
-                    Text("Files are stored in Documents/ADM and visible in the Files app (On My iPhone â†’ ADM).")
+                    Text("Files are saved in On My iPhone → ADM → Downloads so you can open them from the Files app at any time.")
                 }
 
                 Section {
                     HStack {
                         Text("Version")
                         Spacer()
-                        Text("1.0.0").foregroundStyle(.secondary)
+                        Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.3.0")
+                            .foregroundStyle(.secondary)
                     }
                 } header: {
                     Text("About")
                 }
             }
             .navigationTitle("Settings")
+            .alert("Couldn't open Files", isPresented: $filesFailed) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Open Files → Browse → On My iPhone → ADM → Downloads.")
+            }
         }
         .navigationViewStyle(.stack)
     }
@@ -499,4 +582,58 @@ struct ShareSheet: UIViewControllerRepresentable {
         UIActivityViewController(activityItems: items, applicationActivities: nil)
     }
     func updateUIViewController(_ c: UIActivityViewController, context: Context) {}
+}
+
+// MARK: - Files & Quick Look
+
+enum FilesApp {
+    static func openDownloads(completion: @escaping (Bool) -> Void) {
+        var components = URLComponents(url: Paths.downloads, resolvingAgainstBaseURL: false)
+        components?.scheme = "shareddocuments"
+        guard let url = components?.url else {
+            completion(false)
+            return
+        }
+        UIApplication.shared.open(url, options: [:]) { success in
+            completion(success)
+        }
+    }
+}
+
+struct PreviewTarget: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
+struct QuickLookPreview: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> QLPreviewController {
+        let controller = QLPreviewController()
+        controller.dataSource = context.coordinator
+        return controller
+    }
+
+    func updateUIViewController(_ controller: QLPreviewController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(url: url)
+    }
+
+    final class Coordinator: NSObject, QLPreviewControllerDataSource {
+        private let url: URL
+
+        init(url: URL) {
+            self.url = url
+        }
+
+        func numberOfPreviewItems(in controller: QLPreviewController) -> Int {
+            1
+        }
+
+        func previewController(_ controller: QLPreviewController,
+                               previewItemAt index: Int) -> QLPreviewItem {
+            url as NSURL
+        }
+    }
 }

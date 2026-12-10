@@ -105,9 +105,14 @@ enum Paths {
     }
 
     static var downloads: URL {
-        let u = documents.appendingPathComponent("ADM", isDirectory: true)
-        try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
-        return u
+        let newDir = documents.appendingPathComponent("Downloads", isDirectory: true)
+        let oldDir = documents.appendingPathComponent("ADM", isDirectory: true)
+        if !FileManager.default.fileExists(atPath: newDir.path),
+           FileManager.default.fileExists(atPath: oldDir.path) {
+            try? FileManager.default.moveItem(at: oldDir, to: newDir)
+        }
+        try? FileManager.default.createDirectory(at: newDir, withIntermediateDirectories: true)
+        return newDir
     }
 
     static var parts: URL {
@@ -117,7 +122,13 @@ enum Paths {
     }
 
     static var stateFile: URL {
-        documents.appendingPathComponent("adm-state.json")
+        let newFile = documents.appendingPathComponent(".adm-state.json")
+        let oldFile = documents.appendingPathComponent("adm-state.json")
+        if !FileManager.default.fileExists(atPath: newFile.path),
+           FileManager.default.fileExists(atPath: oldFile.path) {
+            try? FileManager.default.moveItem(at: oldFile, to: newFile)
+        }
+        return newFile
     }
 
     static func partFile(for id: UUID) -> URL {
