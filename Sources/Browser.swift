@@ -430,14 +430,17 @@ struct BrowserPane: View {
                     .disabled(!tab.canGoForward)
                     .frame(width: 28)
 
-                TextField("Search or enter address", text: $address)
-                    .textFieldStyle(.roundedBorder)
-                    .keyboardType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.go)
-                    .onSubmit { submit() }
-                    .onTapGesture { editing = true }
+                SelectAllTextField(
+                    text: $address,
+                    placeholder: "Search or enter address",
+                    font: .systemFont(ofSize: 15),
+                    borderStyle: .roundedRect,
+                    returnKey: .go,
+                    onSubmit: { submit() },
+                    onBeginEditing: { editing = true },
+                    onEndEditing: { editing = false }
+                )
+                .frame(height: 32)
 
                 Button {
                     if tab.isLoading { tab.stop() } else { tab.reload() }

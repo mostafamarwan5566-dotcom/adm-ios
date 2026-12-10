@@ -540,7 +540,7 @@ struct SettingsView: View {
                     HStack {
                         Text("Version")
                         Spacer()
-                        Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.3.1")
+                        Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.3.2")
                             .foregroundStyle(.secondary)
                     }
                 } header: {
@@ -632,6 +632,30 @@ struct QuickLookSheet: View {
 struct SelectAllTextField: UIViewRepresentable {
     @Binding var text: String
     let placeholder: String
+    var font: UIFont
+    var borderStyle: UITextField.BorderStyle
+    var returnKey: UIReturnKeyType
+    var onSubmit: (() -> Void)?
+    var onBeginEditing: (() -> Void)?
+    var onEndEditing: (() -> Void)?
+
+    init(text: Binding<String>,
+         placeholder: String,
+         font: UIFont = UIFont.monospacedSystemFont(ofSize: 15, weight: .regular),
+         borderStyle: UITextField.BorderStyle = .none,
+         returnKey: UIReturnKeyType = .done,
+         onSubmit: (() -> Void)? = nil,
+         onBeginEditing: (() -> Void)? = nil,
+         onEndEditing: (() -> Void)? = nil) {
+        self._text = text
+        self.placeholder = placeholder
+        self.font = font
+        self.borderStyle = borderStyle
+        self.returnKey = returnKey
+        self.onSubmit = onSubmit
+        self.onBeginEditing = onBeginEditing
+        self.onEndEditing = onEndEditing
+    }
 
     func makeUIView(context: Context) -> UITextField {
         let field = UITextField()
@@ -640,9 +664,10 @@ struct SelectAllTextField: UIViewRepresentable {
         field.keyboardType = .URL
         field.autocapitalizationType = .none
         field.autocorrectionType = .no
-        field.returnKeyType = .done
+        field.returnKeyType = returnKey
+        field.borderStyle = borderStyle
         field.clearButtonMode = .whileEditing
-        field.font = UIFont.monospacedSystemFont(ofSize: 15, weight: .regular)
+        field.font = font
         field.textColor = .label
         field.overrideUserInterfaceStyle = .dark
         field.keyboardAppearance = .dark
@@ -650,9 +675,6 @@ struct SelectAllTextField: UIViewRepresentable {
         field.addTarget(context.coordinator,
                         action: #selector(Coordinator.textChanged(_:)),
                         for: .editingChanged)
-        field.addTarget(context.coordinator,
-                        action: #selector(Coordinator.beginEditing(_:)),
-                        for: .editingDidBegin)
         return field
     }
 
@@ -660,29 +682,53 @@ struct SelectAllTextField: UIViewRepresentable {
         if uiView.text != text {
             uiView.text = text
         }
+        uiView.font = font
+        uiView.borderStyle = borderStyle
+        uiView.returnKeyType = returnKey
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(text: $text)
+        Coordinator(text: $text,
+                    onSubmit: onSubmit,
+                    onBeginEditing: onBeginEditing,
+                    onEndEditing: onEndEditing)
     }
 
     final class Coordinator: NSObject, UITextFieldDelegate {
         private var text: Binding<String>
+        private let onSubmit: (() -> Void)?
+        private let onBeginEditing: (() -> Void)?
+        private let onEndEditing: (() -> Void)?
 
-        init(text: Binding<String>) {
+        init(text: Binding<String>,
+             onSubmit: (() -> Void)?,
+             onBeginEditing: (() -> Void)?,
+             onEndEditing: (() -> Void)?) {
             self.text = text
+            self.onSubmit = onSubmit
+            self.onBeginEditing = onBeginEditing
+            self.onEndEditing = onEndEditing
         }
 
         @objc func textChanged(_ sender: UITextField) {
             text.wrappedValue = sender.text ?? ""
         }
 
-        @objc func beginEditing(_ sender: UITextField) {
-            sender.selectAll(nil)
+        func textFieldDidBeginEditing(_ textField: UITextField) {
+            textField.selectAll(nil)
+            onBeginEditing?()
+        }
+
+        func textFieldDidEndEditing(_ textField: UITextField) {
+            onEndEditing?()
         }
 
         func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-            textField.resignFirstResponder()
+            if let onSubmit {
+                onSubmit()
+            } else {
+                textField.resignFirstResponder()
+            }
             return true
         }
     }
