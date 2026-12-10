@@ -1,0 +1,32 @@
+name: Swift syntax check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  parse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Swift version
+        run: swift --version
+
+      - name: Parse all Swift sources
+        run: |
+          set -o pipefail
+          fail=0
+          for f in Sources/*.swift; do
+            echo "=== $f"
+            if ! swiftc -parse "$f" 2>&1; then
+              fail=1
+            fi
+          done
+          exit $fail
+
+      - name: Parse all together
+        run: |
+          swiftc -parse Sources/App.swift Sources/Models.swift Sources/Engine.swift Sources/Views.swift 2>&1 || true
