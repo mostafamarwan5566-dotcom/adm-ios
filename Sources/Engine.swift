@@ -427,8 +427,8 @@ final class DownloadEngine: NSObject, ObservableObject {
             items[idx].finishedAt = Date()
             items[idx].speed = 0
             items[idx].errorMessage = nil
-            items[idx].segments = items[idx].segments.map {
-                var s = $0; s.received = s.length; return s
+            items[idx].segments = items[idx].segments.map { (seg: Segment) -> Segment in
+                var s = seg; s.received = s.length; return s
             }
         } catch {
             items[idx].status = .failed
