@@ -1,4 +1,4 @@
-import Foundation
+﻿import Foundation
 import Combine
 import Network
 
@@ -9,7 +9,7 @@ final class DownloadEngine: NSObject, ObservableObject {
     @Published private(set) var items: [DownloadItem] = []
     @Published var settings: AppSettings = Store.loadSettings()
 
-    // حالة مشتركة بين الـ delegate queue والـ main
+    // Ø­Ø§Ù„Ø© Ù…Ø´ØªØ±ÙƒØ© Ø¨ÙŠÙ† Ø§Ù„Ù€ delegate queue ÙˆØ§Ù„Ù€ main
     private let lock = NSLock()
     private var receivedMap: [UUID: [Int: Int64]] = [:]
     private var fileHandles: [UUID: FileHandle] = [:]
@@ -48,7 +48,7 @@ final class DownloadEngine: NSObject, ObservableObject {
         for i in items.indices where items[i].status == .running || items[i].status == .probing || items[i].status == .queued {
             items[i].status = .paused
         }
-        // استرجاع التقدّم المحفوظ
+        // Ø§Ø³ØªØ±Ø¬Ø§Ø¹ Ø§Ù„ØªÙ‚Ø¯Ù‘Ù… Ø§Ù„Ù…Ø­ÙÙˆØ¸
         for i in items.indices {
             var map: [Int: Int64] = [:]
             for s in items[i].segments { map[s.id] = s.received }
@@ -56,7 +56,7 @@ final class DownloadEngine: NSObject, ObservableObject {
         }
 
         monitor.pathUpdateHandler = { [weak self] path in
-            guard let self else { return }
+            guard let self = self else { return }
             self.isWiFi = path.usesInterfaceType(.wifi) || path.usesInterfaceType(.wiredEthernet)
         }
         monitor.start(queue: DispatchQueue(label: "adm.network"))
@@ -175,7 +175,7 @@ final class DownloadEngine: NSObject, ObservableObject {
         applyHeaders(&req, item: item)
 
         session.dataTask(with: req) { [weak self] _, resp, _ in
-            guard let self else { return }
+            guard let self = self else { return }
             let http = resp as? HTTPURLResponse
             let status = http?.statusCode ?? 0
             let length = http?.expectedContentLength ?? -1
@@ -196,14 +196,14 @@ final class DownloadEngine: NSObject, ObservableObject {
                 return
             }
 
-            // HEAD غير مدعوم → GET مع Range 0-0
+            // HEAD ØºÙŠØ± Ù…Ø¯Ø¹ÙˆÙ… â†’ GET Ù…Ø¹ Range 0-0
             var req2 = URLRequest(url: url)
             req2.httpMethod = "GET"
             self.applyHeaders(&req2, item: item)
             req2.setValue("bytes=0-0", forHTTPHeaderField: "Range")
 
             self.session.dataTask(with: req2) { [weak self] _, resp2, _ in
-                guard let self else { return }
+                guard let self = self else { return }
                 let h2 = resp2 as? HTTPURLResponse
                 let s2 = h2?.statusCode ?? 0
                 let total = Self.totalFromContentRange(h2?.value(forHTTPHeaderField: "Content-Range"))
@@ -466,14 +466,14 @@ extension DownloadEngine: URLSessionDataDelegate {
                     dataTask: URLSessionDataTask,
                     didReceive response: URLResponse,
                     completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
-        // لو السيرفر تجاهل Range ورجّع 200 لطلب جزئي → نوقف ونسجّل الخطأ
+        // Ù„Ùˆ Ø§Ù„Ø³ÙŠØ±ÙØ± ØªØ¬Ø§Ù‡Ù„ Range ÙˆØ±Ø¬Ù‘Ø¹ 200 Ù„Ø·Ù„Ø¨ Ø¬Ø²Ø¦ÙŠ â†’ Ù†ÙˆÙ‚Ù ÙˆÙ†Ø³Ø¬Ù‘Ù„ Ø§Ù„Ø®Ø·Ø£
         if let http = response as? HTTPURLResponse,
            http.statusCode == 200,
-           let run = run(for: dataTask),
-           run.segStart > 0 {
+           let segRun = run(for: dataTask),
+           segRun.segStart > 0 {
             completionHandler(.cancel)
             DispatchQueue.main.async {
-                self.fail(id: run.itemID, message: "Server ignored range request")
+                self.fail(id: segRun.itemID, message: "Server ignored range request")
             }
             return
         }
@@ -508,7 +508,7 @@ extension DownloadEngine: URLSessionDataDelegate {
         let rid = runs.removeValue(forKey: task.taskIdentifier)
         lock.unlock()
 
-        guard let rid else { return }
+        guard let rid = rid else { return }
 
         if let err = error as NSError? {
             if err.domain == NSURLErrorDomain && err.code == NSURLErrorCancelled { return }
