@@ -1,0 +1,26 @@
+name: xtool probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: env
+        run: |
+          uname -a
+          which swift && swift --version || echo "no swift"
+          df -h /
+      - name: download xtool
+        run: |
+          curl -L -o xtool.AppImage \
+            https://github.com/xtool-org/xtool/releases/download/1.24.0/xtool-x86_64.AppImage
+          chmod +x xtool.AppImage
+          ./xtool.AppImage --appimage-extract >/dev/null
+          ls squashfs-root | head
+      - name: setup
+        run: |
+          ./squashfs-root/AppRun setup --help 2>&1 | head -40 || \
+          ./squashfs-root/AppRun --help 2>&1 | head -40
