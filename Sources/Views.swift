@@ -51,7 +51,7 @@ struct DownloadListView: View {
                     }
                     .listStyle(.insetGrouped)
                     .sheet(item: $previewTarget) { target in
-                        QuickLookPreview(url: target.url)
+                        QuickLookSheet(url: target.url)
                             .ignoresSafeArea()
                     }
                 }
@@ -310,7 +310,7 @@ struct DownloadDetailView: View {
                     ShareSheet(items: [engine.localFileURL(for: item)])
                 }
                 .sheet(isPresented: $showPreview) {
-                    QuickLookPreview(url: engine.localFileURL(for: item))
+                    QuickLookSheet(url: engine.localFileURL(for: item))
                         .ignoresSafeArea()
                 }
                 .alert("Couldn't open Files", isPresented: $filesFailed) {
@@ -382,11 +382,8 @@ struct AddDownloadView: View {
         NavigationView {
             Form {
                 Section("URL") {
-                    TextField("https://example.com/file.mp4", text: $url)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .font(.callout.monospaced())
+                    SelectAllTextField(text: $url, placeholder: "https://example.com/file.mp4")
+                        .frame(height: 30)
 
                     Button {
                         if let s = UIPasteboard.general.string { url = s }
@@ -543,7 +540,7 @@ struct SettingsView: View {
                     HStack {
                         Text("Version")
                         Spacer()
-                        Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.3.0")
+                        Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.3.1")
                             .foregroundStyle(.secondary)
                     }
                 } header: {
@@ -603,6 +600,92 @@ enum FilesApp {
 struct PreviewTarget: Identifiable {
     let id = UUID()
     let url: URL
+}
+
+struct QuickLookSheet: View {
+    let url: URL
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            QuickLookPreview(url: url)
+                .ignoresSafeArea()
+
+            Button {
+                dismiss()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.left")
+                    Text("Back")
+                }
+                .font(.system(size: 15, weight: .semibold))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(.ultraThinMaterial, in: Capsule())
+            }
+            .padding(.leading, 12)
+            .padding(.top, 8)
+        }
+    }
+}
+
+struct SelectAllTextField: UIViewRepresentable {
+    @Binding var text: String
+    let placeholder: String
+
+    func makeUIView(context: Context) -> UITextField {
+        let field = UITextField()
+        field.placeholder = placeholder
+        field.text = text
+        field.keyboardType = .URL
+        field.autocapitalizationType = .none
+        field.autocorrectionType = .no
+        field.returnKeyType = .done
+        field.clearButtonMode = .whileEditing
+        field.font = UIFont.monospacedSystemFont(ofSize: 15, weight: .regular)
+        field.textColor = .label
+        field.overrideUserInterfaceStyle = .dark
+        field.keyboardAppearance = .dark
+        field.delegate = context.coordinator
+        field.addTarget(context.coordinator,
+                        action: #selector(Coordinator.textChanged(_:)),
+                        for: .editingChanged)
+        field.addTarget(context.coordinator,
+                        action: #selector(Coordinator.beginEditing(_:)),
+                        for: .editingDidBegin)
+        return field
+    }
+
+    func updateUIView(_ uiView: UITextField, context: Context) {
+        if uiView.text != text {
+            uiView.text = text
+        }
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(text: $text)
+    }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        private var text: Binding<String>
+
+        init(text: Binding<String>) {
+            self.text = text
+        }
+
+        @objc func textChanged(_ sender: UITextField) {
+            text.wrappedValue = sender.text ?? ""
+        }
+
+        @objc func beginEditing(_ sender: UITextField) {
+            sender.selectAll(nil)
+        }
+
+        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            textField.resignFirstResponder()
+            return true
+        }
+    }
 }
 
 struct QuickLookPreview: UIViewControllerRepresentable {
