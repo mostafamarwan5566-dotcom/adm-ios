@@ -39,8 +39,8 @@ struct Segment: Codable, Identifiable {
 
 struct DownloadItem: Codable, Identifiable {
     var id: UUID = UUID()
-    var urlString: String
-    var filename: String
+    var urlString: String = ""
+    var filename: String = ""
     var totalBytes: Int64 = 0
     var supportsRange: Bool = false
     var segments: [Segment] = []
