@@ -412,7 +412,7 @@ final class DownloadEngine: NSObject, ObservableObject {
         fileHandles[id] = nil
         lock.unlock()
         try? fh?.synchronize()
-        try? fh?.closeFile()
+        fh?.closeFile()
 
         let part = Paths.partFile(for: id)
         let dest = Paths.finalFile(named: items[idx].filename)
