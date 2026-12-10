@@ -1,0 +1,30 @@
+name: xtool sdk probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: get xtool
+        run: |
+          curl -L -o xtool.AppImage https://github.com/xtool-org/xtool/releases/download/1.24.0/xtool-x86_64.AppImage
+          chmod +x xtool.AppImage
+          ./xtool.AppImage --appimage-extract >/dev/null
+          echo "$PWD/squashfs-root" >> $GITHUB_PATH
+      - name: sdk help
+        run: |
+          AppRun sdk --help 2>&1 | head -30
+          echo "-----"
+          AppRun sdk install --help 2>&1 | head -30
+      - name: try sdk install (no auth)
+        continue-on-error: true
+        run: |
+          AppRun sdk install 2>&1 | tail -30 || true
+      - name: check installed SDK
+        continue-on-error: true
+        run: |
+          swift sdk list 2>&1 | head -20 || true
+          ls ~/.swiftpm 2>/dev/null || true
