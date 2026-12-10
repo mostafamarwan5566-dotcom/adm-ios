@@ -114,8 +114,23 @@ final class DownloadEngine: NSObject, ObservableObject {
         items[idx].status = .paused
         items[idx].isPausedByUser = true
         items[idx].speed = 0
+        syncProgress(for: id)
         cancelTasks(for: id)
         save(force: true)
+    }
+
+    /// ينسخ آخر تقدّم من المرايا إلى النموذج قبل الحفظ/الإغلاق
+    private func syncProgress(for id: UUID) {
+        guard let idx = items.firstIndex(where: { $0.id == id }) else { return }
+        lock.lock()
+        let map = receivedMap[id] ?? [:]
+        lock.unlock()
+        for s in items[idx].segments.indices {
+            let sid = items[idx].segments[s].id
+            if let r = map[sid], r > items[idx].segments[s].received {
+                items[idx].segments[s].received = r
+            }
+        }
     }
 
     func resume(id: UUID) { start(id: id) }
@@ -325,11 +340,54 @@ final class DownloadEngine: NSObject, ObservableObject {
         }
     }
 
+    /// يفتح ملف الأجزاء ويجهّز مرايا التقدّم.
+    /// ضروري بعد إعادة تشغيل التطبيق: من غيره البيانات بتتقرأ وتترمي.
+    private func ensurePartFile(index: Int) {
+        let itemID = items[index].id
+        let partURL = Paths.partFile(for: itemID)
+        let fileMissing = !FileManager.default.fileExists(atPath: partURL.path)
+
+        if fileMissing {
+            // الملف ضاع → ابدأ من الصفر بدل ما نكتب في الفراغ
+            for s in items[index].segments.indices {
+                items[index].segments[s].received = 0
+            }
+            FileManager.default.createFile(atPath: partURL.path, contents: nil)
+            lock.lock()
+            var map: [Int: Int64] = [:]
+            for s in items[index].segments { map[s.id] = 0 }
+            receivedMap[itemID] = map
+            completedSegments[itemID] = []
+            lock.unlock()
+        }
+
+        lock.lock()
+        let hasHandle = fileHandles[itemID] != nil
+        if !hasHandle {
+            if let fh = try? FileHandle(forWritingTo: partURL) {
+                if items[index].totalBytes > 0 {
+                    try? fh.truncate(atOffset: UInt64(items[index].totalBytes))
+                }
+                fileHandles[itemID] = fh
+            }
+        }
+        // استرجع مرايا التقدّم من القيم المحفوظة
+        var map: [Int: Int64] = [:]
+        for s in items[index].segments { map[s.id] = s.received }
+        receivedMap[itemID] = map
+        completedSegments[itemID] = Set(
+            items[index].segments.filter { $0.received >= $0.length && $0.length > 0 }.map { $0.id }
+        )
+        lock.unlock()
+    }
+
     private func startSegmentTasks(index: Int) {
         guard let url = URL(string: items[index].urlString) else { return }
         let itemID = items[index].id
-        let item = items[index]
 
+        ensurePartFile(index: index)
+
+        let item = items[index]
         items[index].status = .running
         items[index].errorMessage = nil
 
