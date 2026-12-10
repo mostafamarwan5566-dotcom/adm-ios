@@ -1,0 +1,66 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build unsigned IPA
+    runs-on: macos-15
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          sw_vers
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate && ls -la
+
+      - name: Build (no code signing)
+        run: |
+          xcodebuild \
+            -project ADMClone.xcodeproj \
+            -scheme ADMClone \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            ONLY_ACTIVE_ARCH=NO \
+            ARCHS=arm64 \
+            clean build
+
+      - name: Package IPA
+        run: |
+          set -e
+          APP_PATH="build/Build/Products/Release-iphoneos/ADM.app"
+          if [ ! -d "$APP_PATH" ]; then
+            APP_PATH=$(find build/Build/Products -maxdepth 3 -name "*.app" -type d | head -n 1)
+          fi
+          echo "App bundle: $APP_PATH"
+          ls -la "$APP_PATH"
+          rm -rf Payload ADM-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry ADM-unsigned.ipa Payload
+          ls -lh ADM-unsigned.ipa
+          unzip -l ADM-unsigned.ipa | head -n 25
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ADM-unsigned-ipa
+          path: ADM-unsigned.ipa
+          retention-days: 30
+          if-no-files-found: error
