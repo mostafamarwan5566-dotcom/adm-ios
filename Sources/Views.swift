@@ -1,4 +1,4 @@
-import SwiftUI
+﻿import SwiftUI
 import WebKit
 import UIKit
 
@@ -67,7 +67,7 @@ struct EmptyStateView: View {
 
     var body: some View {
         VStack(spacing: 18) {
-            Image(systemName: "arrow.down.circle.dotted")
+            Image(systemName: "arrow.down.circle")
                 .font(.system(size: 64, weight: .light))
                 .foregroundStyle(.secondary)
             Text("No downloads yet")
@@ -113,7 +113,7 @@ struct DownloadRow: View {
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                     Text(Fmt.bytes(item.totalBytes))
-                    Text("·").foregroundStyle(.secondary)
+                    Text("Â·").foregroundStyle(.secondary)
                     Text(item.finishedAt.map { shortDate($0) } ?? "")
                 }
                 .font(.caption)
@@ -124,9 +124,9 @@ struct DownloadRow: View {
                 HStack(spacing: 6) {
                     Text(item.status.label)
                     if item.status == .running {
-                        Text("·")
+                        Text("Â·")
                         Text(Fmt.speed(item.speed))
-                        Text("·")
+                        Text("Â·")
                         Text(Fmt.etaText(item.eta) + " left")
                     }
                     Spacer()
@@ -459,7 +459,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Storage")
                 } footer: {
-                    Text("Files are stored in Documents/ADM and visible in the Files app (On My iPhone → ADM).")
+                    Text("Files are stored in Documents/ADM and visible in the Files app (On My iPhone â†’ ADM).")
                 }
 
                 Section {
