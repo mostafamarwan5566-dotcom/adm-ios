@@ -1,0 +1,21 @@
+name: App Store diag
+
+on:
+  workflow_dispatch:
+
+jobs:
+  diag:
+    runs-on: macos-26
+    steps:
+      - name: diag
+        run: |
+          for u in https://amp-api.apps.apple.com https://xp.apple.com https://iosapps.itunes.apple.com https://bag.itunes.apple.com https://sf-api-token-service.itunes.apple.com https://appstoreconnect.apple.com; do
+            code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 15 "$u" 2>&1 || echo ERR)
+            echo "$u -> $code"
+          done
+          open -a "App Store"
+          sleep 10
+          echo "--- app store logs ---"
+          log show --predicate 'process == "App Store" OR process == "appstoreagent" OR process == "appstored"' --last 2m --style compact 2>/dev/null | grep -iE "error|fail|connect|network|offline" | tail -25
+          echo "--- ui ---"
+          osascript -e 'tell application "System Events" to tell process "App Store" to get name of every static text of window 1' 2>&1 | head -5
