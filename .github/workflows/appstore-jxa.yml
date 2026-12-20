@@ -1,0 +1,37 @@
+name: App Store jxa dump
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: macos-26
+    steps:
+      - name: probe
+        run: |
+          open -a "App Store"
+          sleep 10
+          osascript -l JavaScript -e '
+            const se = Application("System Events");
+            const p = se.processes.byName("App Store");
+            const w = p.windows[0];
+            let out = [];
+            function walk(el, depth) {
+              if (depth > 6) return;
+              try {
+                const r = el.role();
+                const n = el.name();
+                const d = el.description();
+                const v = el.value();
+                if (["AXButton","AXTextField","AXStaticText","AXLink","AXMenuButton","AXPopUpButton","AXCheckBox"].includes(r)) {
+                  out.push(r + " | name=" + n + " | desc=" + d + " | val=" + v);
+                }
+              } catch (e) {}
+              try {
+                const kids = el.uiElements();
+                for (let i = 0; i < kids.length; i++) walk(kids[i], depth + 1);
+              } catch (e) {}
+            }
+            walk(w, 0);
+            out.join("\n");
+          ' 2>&1 | head -80
