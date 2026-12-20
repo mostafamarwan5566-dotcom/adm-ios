@@ -1,0 +1,22 @@
+name: App Store signin probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: macos-26
+    steps:
+      - name: probe
+        run: |
+          open -a "App Store"
+          sleep 6
+          echo "--- store menu items ---"
+          osascript -e 'tell application "System Events" to tell process "App Store" to get name of every menu item of menu 1 of menu bar item "Store" of menu bar 1' 2>&1
+          echo "--- click sign in ---"
+          osascript -e 'tell application "System Events" to tell process "App Store" to click menu item "Sign In…" of menu 1 of menu bar item "Store" of menu bar 1' 2>&1
+          sleep 4
+          echo "--- windows ---"
+          osascript -e 'tell application "System Events" to tell process "App Store" to get name of every window' 2>&1
+          echo "--- sheet text fields ---"
+          osascript -e 'tell application "System Events" to tell process "App Store" to get {role, description, name} of every UI element of sheet 1 of window 1' 2>&1 | head -20
