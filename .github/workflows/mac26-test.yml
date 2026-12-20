@@ -1,0 +1,19 @@
+name: Mac 26 test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  mac:
+    runs-on: macos-26
+    steps:
+      - name: info
+        run: |
+          sw_vers
+          uname -m
+          sysctl -n machdep.cpu.brand_string
+          sudo -n true && echo "sudo-nopass-OK" || echo "sudo-needs-password"
+          ls /Applications | grep -i "App Store" || echo "no app store app"
+          osascript -e 'tell application "System Events" to get name of every process' 2>&1 | head -3
+          echo "---"
+          defaults read com.apple.appstore 2>&1 | head -5
