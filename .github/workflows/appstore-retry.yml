@@ -1,0 +1,26 @@
+name: App Store retry probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: macos-26
+    steps:
+      - name: probe
+        run: |
+          open -a "App Store"
+          sleep 12
+          echo "--- texts 1 ---"
+          osascript -e 'tell application "System Events" to tell process "App Store" to get name of every static text of window 1' 2>&1 | head -5
+          echo "--- activate + reload ---"
+          osascript -e 'tell application "App Store" to activate' 2>&1
+          sleep 2
+          osascript -e 'tell application "System Events" to keystroke "r" using command down' 2>&1
+          sleep 10
+          echo "--- texts 2 ---"
+          osascript -e 'tell application "System Events" to tell process "App Store" to get name of every static text of window 1' 2>&1 | head -5
+          echo "--- store menu after activate ---"
+          osascript -e 'tell application "System Events" to tell process "App Store" to get name of every menu item of menu 1 of menu bar item "Store" of menu bar 1' 2>&1 | head -10
+          echo "--- buttons ---"
+          osascript -e 'tell application "System Events" to tell process "App Store" to get {name, description} of every button of window 1' 2>&1 | head -10
