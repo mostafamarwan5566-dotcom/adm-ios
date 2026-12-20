@@ -20,7 +20,6 @@ struct FolderList: View {
     @State private var entries: [Entry] = []
     @State private var showNewFolder = false
     @State private var newName = ""
-    @State private var refresh = 0
 
     var body: some View {
         List(entries) { e in
@@ -54,7 +53,6 @@ struct FolderList: View {
             }
         }
         .onAppear { reload() }
-        .id(refresh)
     }
 
     private var title: String {
@@ -64,7 +62,6 @@ struct FolderList: View {
 
     private func reload() {
         entries = model.list(path)
-        refresh += 1
     }
 
     private func row(_ e: Entry) -> some View {
