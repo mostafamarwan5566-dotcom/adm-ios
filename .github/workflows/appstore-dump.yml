@@ -1,0 +1,36 @@
+name: App Store UI dump
+
+on:
+  workflow_dispatch:
+
+jobs:
+  ui:
+    runs-on: macos-26
+    steps:
+      - name: dump
+        run: |
+          open -a "App Store"
+          sleep 8
+          cat > /tmp/dump.applescript <<'EOS'
+          tell application "System Events"
+            tell process "App Store"
+              set out to ""
+              set w to window 1
+              set out to out & "WINDOW: " & (name of w as string) & linefeed
+              set elems to entire contents of w
+              repeat with e in elems
+                try
+                  set r to role of e as string
+                  set d to description of e as string
+                  set n to name of e as string
+                  set v to value of e as string
+                  if r is in {"AXButton", "AXTextField", "AXMenuButton", "AXStaticText", "AXLink", "AXPopUpButton"} then
+                    set out to out & r & " | desc=" & d & " | name=" & n & " | val=" & v & linefeed
+                  end if
+                end try
+              end repeat
+              return out
+            end tell
+          end tell
+          EOS
+          osascript /tmp/dump.applescript 2>&1 | head -60
