@@ -1,0 +1,17 @@
+name: Mac test 2
+
+on:
+  workflow_dispatch:
+
+jobs:
+  mac:
+    runs-on: macos-15
+    steps:
+      - name: info
+        run: |
+          sw_vers
+          uname -m
+          sysctl -n machdep.cpu.brand_string
+          sudo -n true && echo "sudo-nopass-OK" || echo "sudo-needs-password"
+          ls -la ~/Library/Application\ Support 2>/dev/null | head -20
+          defaults read com.apple.appstore 2>&1 | head -5
