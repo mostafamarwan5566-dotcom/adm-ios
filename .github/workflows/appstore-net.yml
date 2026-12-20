@@ -1,0 +1,20 @@
+name: App Store net test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  net:
+    runs-on: macos-26
+    steps:
+      - name: net
+        run: |
+          for u in https://apps.apple.com https://itunes.apple.com https://gsa.apple.com https://buy.itunes.apple.com https://init.itunes.apple.com https://mzstatic.com; do
+            code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 15 "$u" 2>&1 || echo ERR)
+            echo "$u -> $code"
+          done
+          echo "--- app store menu ---"
+          open -a "App Store"
+          sleep 6
+          osascript -e 'tell application "System Events" to tell process "App Store" to get name of every menu bar item of menu bar 1' 2>&1 | head -5
+          osascript -e 'tell application "System Events" to tell process "App Store" to get name of every menu item of menu 1 of menu bar item "Store" of menu bar 1' 2>&1 | head -10
