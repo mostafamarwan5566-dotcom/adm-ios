@@ -116,7 +116,8 @@ final class JBModel: ObservableObject {
             let meta = e.path + "/.com.apple.mobile_container_manager.metadata.plist"
             var bundle = ""
             if let data = read(meta, max: 200_000),
-               let pl = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any],
+               let obj = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
+               let pl = obj as? [String: Any],
                let id = pl["MCMMetadataIdentifier"] as? String {
                 bundle = id
             }
