@@ -1,0 +1,42 @@
+name: App Store deep dump
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: macos-26
+    steps:
+      - name: probe
+        run: |
+          open -a "App Store"
+          sleep 10
+          osascript -e 'tell application "App Store" to activate'
+          sleep 1
+          cat > /tmp/deep.applescript <<'EOS'
+          on dumpUI(el, depth, out)
+            if depth > 7 then return out
+            try
+              set r to role of el as string
+              set n to name of el as string
+              set d to description of el as string
+              set v to value of el as string
+              if r is in {"AXButton", "AXTextField", "AXStaticText", "AXLink", "AXMenuButton", "AXPopUpButton", "AXCheckBox"} then
+                set out to out & r & " | name=" & n & " | desc=" & d & " | val=" & v & linefeed
+              end if
+            end try
+            try
+              set kids to UI elements of el
+              repeat with k in kids
+                set out to my dumpUI(k, depth + 1, out)
+              end repeat
+            end try
+            return out
+          end dumpUI
+          tell application "System Events"
+            tell process "App Store"
+              return my dumpUI(window 1, 0, "")
+            end tell
+          end tell
+          EOS
+          osascript /tmp/deep.applescript 2>&1 | head -80
