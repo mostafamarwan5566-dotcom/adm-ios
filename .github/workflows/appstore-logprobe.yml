@@ -1,0 +1,14 @@
+name: App Store log probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: macos-26
+    steps:
+      - name: probe
+        run: |
+          open -a "App Store"
+          sleep 12
+          log show --predicate 'process == "App Store" OR process == "appstoreagent" OR process == "appstored" OR process == "storekitd"' --last 1m --style compact 2>/dev/null | grep -iE "status|error|fail|401|403|404|500|timeout|denied|offline|cannot" | tail -40
